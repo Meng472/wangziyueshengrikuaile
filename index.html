@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>王子越同学 · 生辰快乐</title>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700;800&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <!-- canvas 烟花 + 粒子库简化版，原生实现 -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 10% 20%, #0b2b3b, #031016);
+            font-family: 'Quicksand', 'Segoe UI', sans-serif;
+            overflow-x: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            cursor: default;
+            padding: 20px;
+        }
+
+        /* 动态粒子背景(夜空流光) */
+        #particleCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* 主卡片 3D 翻转效果 + 玻璃质感 */
+        .card-container {
+            perspective: 1200px;
+            z-index: 20;
+            width: 100%;
+            max-width: 950px;
+            margin: 30px auto;
+        }
+
+        .birthday-card {
+            background: rgba(255, 245, 220, 0.92);
+            backdrop-filter: blur(8px);
+            border-radius: 70px;
+            box-shadow: 0 35px 60px rgba(0, 0, 0, 0.4), 0 0 0 10px rgba(255, 210, 128, 0.6), inset 0 1px 5px rgba(255, 255, 200, 0.8);
+            transition: all 0.4s ease;
+            padding: 30px 28px 50px;
+            text-align: center;
+            transform-style: preserve-3d;
+            transform: rotateY(0deg);
+            animation: cardFloat 5s infinite ease-in-out;
+        }
+
+        @keyframes cardFloat {
+            0% { transform: translateY(0px) rotateY(0deg); }
+            50% { transform: translateY(-8px) rotateY(1deg); }
+            100% { transform: translateY(0px) rotateY(0deg); }
+        }
+
+        /* 彩带光晕装饰 */
+        .ribbon-crown {
+            position: absolute;
+            top: -15px;
+            left: 10%;
+            width: 80%;
+            height: 40px;
+            background: linear-gradient(120deg, #ffb347, #ffdd99, #ff9966);
+            border-radius: 50px;
+            filter: blur(2px);
+            opacity: 0.8;
+            z-index: 1;
+        }
+
+        .avatar-badge {
+            width: 140px;
+            height: 140px;
+            background: radial-gradient(circle at 30% 30%, #ffe6b3, #ffb347);
+            border-radius: 50%;
+            margin: 0 auto 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 20px 25px rgba(0, 0, 0, 0.25), inset 0 0 0 6px #fff9e8;
+            border: 2px solid #ffc97a;
+        }
+
+        .avatar-badge span {
+            font-size: 5.8rem;
+            filter: drop-shadow(4px 6px 12px rgba(0,0,0,0.2));
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #d45a1a, #ffaa55, #ff7e2e);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: 2px;
+        }
+
+        .friend-name {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(120deg, #b64912, #f0852e);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            display: inline-block;
+            margin: 5px 0;
+            text-shadow: 0 0 8px #ffc285;
+        }
+
+        .classmate-tag {
+            background: #ffb66bdd;
+            backdrop-filter: blur(4px);
+            border-radius: 60px;
+            padding: 6px 20px;
+            display: inline-block;
+            font-weight: 700;
+            color: #3b1c00;
+            margin: 10px 0;
+            font-size: 1.2rem;
+        }
+
+        /* 3D Flip 卡片区 (新效果) */
+        .flip-card {
+            background-color: transparent;
+            width: 100%;
+            max-width: 320px;
+            margin: 20px auto;
+            height: 180px;
+            perspective: 1000px;
+            cursor: pointer;
+        }
+
+        .flip-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.8s;
+            transform-style: preserve-3d;
+            border-radius: 48px;
+        }
+
+        .flip-card:hover .flip-inner {
+            transform: rotateY(180deg);
+        }
+
+        .flip-front, .flip-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 48px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+
+        .flip-front {
+            background: linear-gradient(145deg, #ffefcf, #ffddb0);
+            border: 2px solid #ffbc6e;
+            color: #b64912;
+        }
+
+        .flip-back {
+            background: linear-gradient(145deg, #ffd58c, #ffb347);
+            color: #2d2b0a;
+            transform: rotateY(180deg);
+            font-weight: bold;
+            font-size: 1rem;
+        }
+
+        /* 蛋糕+蜡烛增强趣味 */
+        .cake-combo {
+            margin: 15px 0 20px;
+            position: relative;
+            display: inline-block;
+        }
+        .big-cake {
+            font-size: 7rem;
+            filter: drop-shadow(0 15px 15px rgba(0,0,0,0.2));
+            transition: 0.2s;
+        }
+        .candle-light {
+            font-size: 2.5rem;
+            position: absolute;
+            top: -12px;
+            left: 55%;
+            transform: translateX(-50%);
+            animation: flickerGlow 0.35s infinite alternate;
+            cursor: pointer;
+        }
+        @keyframes flickerGlow {
+            0% { opacity: 0.6; text-shadow: 0 0 2px orange; transform: scale(0.95);}
+            100% { opacity: 1; text-shadow: 0 0 12px #ffbb33, 0 0 6px red; transform: scale(1.1);}
+        }
+
+        .btn-blow {
+            background: #ffb96a;
+            border: none;
+            border-radius: 40px;
+            padding: 6px 18px;
+            font-weight: bold;
+            color: #2e1b09;
+            margin: 5px 0 10px;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 0.9rem;
+            box-shadow: 0 4px 0 #a55c24;
+        }
+        .btn-blow:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #a55c24;
+        }
+
+        /* 祝福框增强 */
+        .wish-box {
+            background: #fff6e8dd;
+            border-radius: 55px;
+            padding: 20px;
+            margin: 20px 0;
+            backdrop-filter: blur(4px);
+            border: 1px solid #ffda9e;
+        }
+
+        .greeting-text {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #b64912;
+        }
+
+        .dynamic-wish-area {
+            background: #ffeac2;
+            border-radius: 50px;
+            padding: 15px;
+            margin-top: 12px;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+
+        /* 礼物卡片组 (3D立体) */
+        .gift-pack {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin: 20px 0;
+        }
+        .gift-item {
+            background: #fac487;
+            padding: 12px 20px;
+            border-radius: 40px;
+            background: linear-gradient(145deg, #ffdaa0, #ffbc70);
+            box-shadow: 0 8px 0 #a55f2a;
+            cursor: pointer;
+            font-weight: 800;
+            color: #3a200b;
+            display: inline-flex;
+            gap: 8px;
+            transition: 0.07s linear;
+            font-size: 1rem;
+        }
+        .gift-item:active {
+            transform: translateY(4px);
+            box-shadow: 0 4px 0 #a55f2a;
+        }
+
+        /* 烟花画布 */
+        #fireworksCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 30;
+        }
+
+        /* 音乐与特效按钮 */
+        .music-panel {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            background: #ffcf83ee;
+            backdrop-filter: blur(8px);
+            padding: 10px 15px;
+            border-radius: 50px;
+            display: flex;
+            gap: 12px;
+            z-index: 40;
+            font-weight: bold;
+            cursor: pointer;
+            border: 1px solid #fff0bb;
+        }
+
+        .confetti-btn {
+            position: fixed;
+            bottom: 22px;
+            left: 22px;
+            background: #ffcf83ee;
+            backdrop-filter: blur(8px);
+            padding: 10px 16px;
+            border-radius: 50px;
+            z-index: 40;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        footer {
+            margin-top: 25px;
+            font-size: 0.7rem;
+            color: #a57348;
+        }
+        @media (max-width: 550px) {
+            .birthday-card { padding: 20px 16px 35px; }
+            h1 { font-size: 2.2rem; }
+            .big-cake { font-size: 4.5rem; }
+            .friend-name { font-size: 2rem; }
+        }
+
+        /* 闪现消息 */
+        .toast-msg {
+            position: fixed;
+            bottom: 40%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #f3a257f2;
+            color: #2f1805;
+            padding: 12px 24px;
+            border-radius: 60px;
+            font-weight: bold;
+            z-index: 200;
+            animation: fadeUp 1s forwards;
+            white-space: nowrap;
+            backdrop-filter: blur(8px);
+        }
+        @keyframes fadeUp {
+            0% { opacity: 0; transform: translateX(-50%) translateY(20px);}
+            20% { opacity: 1; transform: translateX(-50%) translateY(0);}
+            80% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="particleCanvas"></canvas>
+<canvas id="fireworksCanvas"></canvas>
+
+<div class="card-container">
+    <div class="birthday-card">
+        <div class="ribbon-crown"></div>
+        <div class="avatar-badge">
+            <span>🎂🌟</span>
+        </div>
+        <h1>🎈 生日快乐 🎈</h1>
+        <div class="friend-name">王子越 同学</div>
+        <div class="classmate-tag">🏆 最棒的挚友 · 闪耀少年 🏆</div>
+
+        <!-- 增加3D翻转卡片祝福 -->
+        <div class="flip-card">
+            <div class="flip-inner">
+                <div class="flip-front">
+                    🎁✨ 来自全班的惊喜 ✨🎁<br>
+                    📖 点击翻转 ➡️
+                </div>
+                <div class="flip-back">
+                    🌟 王子越，愿你在新的一岁里，<br>
+                    智慧如星，快乐如风！<br>
+                    同学们永远支持你 🎉
+                </div>
+            </div>
+        </div>
+
+        <!-- 蛋糕区+吹蜡烛新效果 -->
+        <div class="cake-combo" id="cakeZone">
+            <div class="big-cake" id="cakeEmoji">🎂</div>
+            <div class="candle-light" id="candleFlame">🕯️🔥</div>
+            <div><button class="btn-blow" id="blowBtn">💨 吹蜡烛 💨</button></div>
+        </div>
+
+        <div class="wish-box">
+            <div class="greeting-text">🥳 致亲爱的同学 · 王子越 🥳</div>
+            <div class="dynamic-wish-area" id="smartWish">
+                ✨ 点击礼物，收获满满祝福 ✨
+            </div>
+        </div>
+
+        <div class="gift-pack">
+            <div class="gift-item" data-wish="📚 愿王子越 学业霸榜，科科满分！✍️🧪">📖 学霸之礼</div>
+            <div class="gift-item" data-wish="⚡ 运动超人！身材棒棒，球场最帅！ 🏀⚽">🏅 活力之礼</div>
+            <div class="gift-item" data-wish="🌠 未来星河璀璨，梦想全部实现 🚀✨">🌟 星辰之礼</div>
+            <div class="gift-item" data-wish="❤️ 友谊长存，每天都有零食和好心情 🍫🍬">🍭 友谊之礼</div>
+        </div>
+        <footer>🎂 同窗之谊，生日快乐 · 永远闪闪发光 🎂</footer>
+    </div>
+</div>
+
+<div class="music-panel" id="musicToggle">
+    <span>🎵</span> <span id="musicLabel">播放欢庆曲</span>
+</div>
+<div class="confetti-btn" id="confettiTrigger">🎉 撒花雨 🎉</div>
+
+<audio id="bgAudio" loop preload="auto" src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"></audio>
+
+<script>
+    (function() {
+        // 1. 动态粒子背景 (星空流动)
+        const particleCanvas = document.getElementById('particleCanvas');
+        let ctx = particleCanvas.getContext('2d');
+        let width, height;
+        let particles = [];
+        
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            particleCanvas.width = width;
+            particleCanvas.height = height;
+        }
+        
+        class StarParticle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 2.5 + 1;
+                this.speedX = (Math.random() - 0.5) * 0.4;
+                this.speedY = Math.random() * 0.8 + 0.2;
+                this.opacity = Math.random() * 0.6 + 0.2;
+                this.color = `rgba(255, 220, 150, ${this.opacity})`;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if(this.y > height) this.y = 0;
+                if(this.x > width) this.x = 0;
+                if(this.x < 0) this.x = width;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+            }
+        }
+        
+        function initStars() {
+            particles = [];
+            for(let i=0; i<180; i++) particles.push(new StarParticle());
+        }
+        
+        function animateStars() {
+            if(!ctx) return;
+            ctx.clearRect(0, 0, width, height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animateStars);
+        }
+        
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            initStars();
+        });
+        resizeCanvas();
+        initStars();
+        animateStars();
+        
+        // 2. 烟花引擎 (简易重绘)
+        const fireCanvas = document.getElementById('fireworksCanvas');
+        let fireCtx = fireCanvas.getContext('2d');
+        let fireworks = [];
+        
+        function resizeFire() {
+            fireCanvas.width = window.innerWidth;
+            fireCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeFire);
+        resizeFire();
+        
+        class FireworkParticle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y;
+                this.vx = (Math.random() - 0.5) * 6;
+                this.vy = (Math.random() - 0.5) * 6 - 2;
+                this.gravity = 0.15;
+                this.alpha = 1;
+                this.color = color || `hsl(${Math.random() * 360}, 80%, 65%)`;
+                this.size = Math.random() * 4 + 2;
+                this.life = 1;
+                this.decay = 0.018 + Math.random() * 0.02;
+            }
+            update() {
+                this.vx *= 0.99;
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+                this.alpha = this.life;
+                return this.life > 0;
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = this.alpha * 0.9;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        function launchFirework(x, y) {
+            let count = 45 + Math.floor(Math.random() * 40);
+            let colorBase = `hsl(${Math.random() * 360}, 85%, 65%)`;
+            for(let i=0; i<count; i++) {
+                fireworks.push(new FireworkParticle(x, y, colorBase));
+            }
+        }
+        
+        function randomFirework() {
+            let randX = Math.random() * window.innerWidth;
+            let randY = Math.random() * window.innerHeight * 0.6 + 100;
+            launchFirework(randX, randY);
+        }
+        
+        function animateFireworks() {
+            fireCtx.clearRect(0, 0, fireCanvas.width, fireCanvas.height);
+            for(let i=fireworks.length-1; i>=0; i--) {
+                let alive = fireworks[i].update(fireCtx);
+                fireworks[i].draw(fireCtx);
+                if(!alive) fireworks.splice(i,1);
+            }
+            requestAnimationFrame(animateFireworks);
+        }
+        animateFireworks();
+        
+        // 3. 吹蜡烛逻辑 + 联动烟花+祝福
+        let candleAlive = true;
+        const candleElem = document.getElementById('candleFlame');
+        const cakeElem = document.getElementById('cakeEmoji');
+        const blowBtn = document.getElementById('blowBtn');
+        const smartWishDiv = document.getElementById('smartWish');
+        
+        function blowCandle() {
+            if(!candleAlive) {
+                showToast('✨ 蜡烛已经吹灭啦~ 但祝福加倍！✨');
+                randomFirework();
+                return;
+            }
+            candleAlive = false;
+            candleElem.style.opacity = '0';
+            candleElem.style.transform = 'scale(0)';
+            candleElem.style.transition = '0.2s';
+            cakeElem.innerText = '🍰🎉';
+            showToast('🎂 呼~~~ 王子越的生日愿望一定会实现！ 🎂');
+            smartWishDiv.innerHTML = '🌟 愿望清单：成为更好的自己，万事胜意 🌟<br>✨ 同学们的心意都送到啦 ✨';
+            smartWishDiv.style.background = '#ffd966';
+            // 触发漫天烟花
+            for(let i=0; i<6; i++) {
+                setTimeout(() => randomFirework(), i * 180);
+            }
+            // 额外撒花效果手动调用
+            sprinkleConfettiNative();
+        }
+        
+        blowBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            blowCandle();
+        });
+        
+        // 手动点击蛋糕区域吹也可以
+        document.getElementById('cakeZone')?.addEventListener('click', (e) => {
+            if(e.target !== blowBtn && candleAlive) blowCandle();
+        });
+        
+        function showToast(msg) {
+            let toast = document.createElement('div');
+            toast.className = 'toast-msg';
+            toast.innerText = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 1600);
+        }
+        
+        // 4. 礼物点击特效
+        const giftItems = document.querySelectorAll('.gift-item');
+        giftItems.forEach(gift => {
+            gift.addEventListener('click', (e) => {
+                const wish = gift.getAttribute('data-wish');
+                if(wish) {
+                    smartWishDiv.innerHTML = `🎁✨ ${wish} ✨🎁`;
+                    smartWishDiv.style.background = '#fff0bb';
+                    showToast('🎀 王子越收到礼物啦！');
+                    randomFirework();
+                    setTimeout(() => {
+                        if(smartWishDiv.innerHTML.includes(wish))
+                            smartWishDiv.innerHTML = '🎈 同窗祝福永相伴 · 王子越生日快乐 🎈';
+                    }, 2800);
+                }
+            });
+        });
+        
+        // 5. 撒花雨效果 (简易彩带)
+        function sprinkleConfettiNative() {
+            const colors = ['#ffb347', '#ff6384', '#36a2eb', '#ffce56', '#4bc0c0', '#ff9f4a'];
+            for(let i=0; i<120; i++) {
+                let conf = document.createElement('div');
+                conf.style.position = 'fixed';
+                conf.style.width = Math.random() * 8 + 4 + 'px';
+                conf.style.height = Math.random() * 12 + 6 + 'px';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.top = '-20px';
+                conf.style.left = Math.random() * window.innerWidth + 'px';
+                conf.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+                conf.style.pointerEvents = 'none';
+                conf.style.zIndex = '999';
+                conf.style.opacity = '0.9';
+                document.body.appendChild(conf);
+                let duration = Math.random() * 1500 + 1000;
+                let endPos = window.innerHeight + 100;
+                conf.animate([
+                    { transform: `translateY(0px) rotate(0deg)`, opacity: 1 },
+                    { transform: `translateY(${endPos}px) rotate(${Math.random() * 360}deg)`, opacity: 0 }
+                ], { duration: duration, easing: 'cubic-bezier(0.2,0.9,0.4,1)' });
+                setTimeout(() => conf.remove(), duration);
+            }
+        }
+        
+        document.getElementById('confettiTrigger').addEventListener('click', () => {
+            sprinkleConfettiNative();
+            showToast('🎊 漫天祝福送给王子越 🎊');
+            randomFirework();
+        });
+        
+        // 6. 音乐控制（解决自动播放策略）
+        const audio = document.getElementById('bgAudio');
+        const musicToggle = document.getElementById('musicToggle');
+        const musicLabel = document.getElementById('musicLabel');
+        let musicPlaying = false;
+        audio.volume = 0.35;
+        audio.loop = true;
+        
+        function tryPlayMusic() {
+            audio.play().then(() => {
+                musicPlaying = true;
+                musicLabel.innerText = '🎶 欢庆中';
+            }).catch(err => {
+                musicLabel.innerText = '🔊 点击播放';
+                musicPlaying = false;
+            });
+        }
+        
+        musicToggle.addEventListener('click', () => {
+            if(musicPlaying) {
+                audio.pause();
+                musicPlaying = false;
+                musicLabel.innerText = '🎵 播放生日乐';
+            } else {
+                tryPlayMusic();
+            }
+        });
+        
+        // 页面任意点唤醒音频氛围? 不强制自动，但提示用户
+        document.body.addEventListener('click', function once() {
+            if(!musicPlaying && audio.paused) {
+                tryPlayMusic();
+            }
+        }, { once: true });
+        
+        // 7. 动态标题轮换
+        const titles = ["🎂 王子越 同学生日快乐 🎂", "✨ 祝 王子越 永远热血 ✨", "🌟 最帅气的子越 🌟", "🎈 HAPPY BIRTHDAY 🎈"];
+        let idx = 0;
+        setInterval(() => {
+            document.title = titles[idx % titles.length];
+            idx++;
+        }, 3000);
+        
+        // 8. 漂浮祝福语（额外交互随机祝福）
+        const blessings = ["❤️ 子越最帅！", "🎓 学业有成", "🍰 天天开心", "⛹️‍♂️ 球场MVP", "🎯 梦想成真"];
+        setInterval(() => {
+            if(Math.random() > 0.65) {
+                const randBless = blessings[Math.floor(Math.random() * blessings.length)];
+                const floatDiv = document.createElement('div');
+                floatDiv.innerText = randBless;
+                floatDiv.style.position = 'fixed';
+                floatDiv.style.left = Math.random() * 80 + 10 + '%';
+                floatDiv.style.bottom = '-20px';
+                floatDiv.style.fontSize = '1.4rem';
+                floatDiv.style.fontWeight = 'bold';
+                floatDiv.style.color = '#ffda88';
+                floatDiv.style.textShadow = '0 0 5px orange';
+                floatDiv.style.pointerEvents = 'none';
+                floatDiv.style.zIndex = '200';
+                floatDiv.style.animation = 'floatUp 4s linear forwards';
+                document.body.appendChild(floatDiv);
+                setTimeout(() => floatDiv.remove(), 4000);
+            }
+        }, 4000);
+        
+        const styleFloatAnim = document.createElement('style');
+        styleFloatAnim.textContent = `
+            @keyframes floatUp {
+                0% { transform: translateY(0); opacity: 0.9; bottom: -20px; }
+                100% { transform: translateY(-100vh); opacity: 0; bottom: 100%; }
+            }
+        `;
+        document.head.appendChild(styleFloatAnim);
+        
+        // 9. 附加特效：鼠标点击烟花 (增强趣味)
+        document.body.addEventListener('click', (e) => {
+            if(e.target === musicToggle || e.target === confettiTrigger || e.target === blowBtn || e.target.closest('.gift-item')) return;
+            let mx = e.clientX, my = e.clientY;
+            launchFirework(mx, my);
+        });
+        
+        // 开局撒花小礼花
+        setTimeout(() => {
+            sprinkleConfettiNative();
+            for(let i=0;i<3;i++) setTimeout(() => randomFirework(), i*200);
+            smartWishDiv.innerHTML = "🎉 王子越同学，今天是你的特别日子！全班为你打call 🎉";
+        }, 300);
+        
+        // 吹过蜡烛后 如果没吹自动加点提示，友好
+        setInterval(() => {
+            if(candleAlive && Math.random()>0.85) {
+                const tip = document.createElement('div');
+                tip.className = 'toast-msg';
+                tip.innerText = '💡 点击蛋糕上的蜡烛或吹蜡烛按钮！许愿吧 💡';
+                document.body.appendChild(tip);
+                setTimeout(() => tip.remove(), 2000);
+            }
+        }, 13000);
+    })();
+</script>
+</body>
+</html>
